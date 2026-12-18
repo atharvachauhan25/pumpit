@@ -13,7 +13,14 @@ It offers perfectly tempo-synced volume modulation to create that classic pumpin
 - **Interactive Custom Curve Editor**: Draw your own precise volume envelopes! Double-click to add or remove points, and drag the visible tension handles to create perfect exponential or logarithmic bends.
 - **Live Oscilloscope View**: A real-time, dual-waveform background oscilloscope displays your dry (gray) and compressed (cyan) audio directly beneath your sidechain curve, making it incredibly easy to visualize the ducking effect.
 - **Phase Shift Parameter**: Delay or advance the ducking effect from -100% to +100% using the bipolar Shift dial. This allows you to pull the volume envelope backward by a few milliseconds so the audio is completely silent *before* your kick drum transient hits.
-- **Modern Hardware-Inspired UI**: A balanced, symmetrical vector UI featuring thick glowing dials, smart bipolar rendering, and matte aesthetics that looks stunning in any DAW.
+- **Modern Hardware-Inspired UI & 5 Themes**: A balanced vector UI featuring sculpted 3D dials with magnetic tick snapping, segmented division pills, a live Gain Reduction meter, and 5 selectable themes (**Cyber Cyan**, **Amber Analog**, **Ultraviolet**, **Emerald Studio**, **Monochrome Pro**) saved per project.
+
+<p align="center">
+  <img src="assets/theme_amber.png" alt="Amber Analog Theme" width="295"/>
+  <img src="assets/theme_ultraviolet.png" alt="Ultraviolet Theme" width="295"/><br/>
+  <img src="assets/theme_emerald.png" alt="Emerald Studio Theme" width="295"/>
+  <img src="assets/theme_monochrome.png" alt="Monochrome Pro Theme" width="295"/>
+</p>
 - **Anti-Click DSP**: Built-in 1-pole envelope filtering and mathematical fade-outs completely prevent audio popping and clicking at loop boundaries.
 - **Live Playback Mode**: When your DAW transport is stopped, the plugin seamlessly detaches from the grid and uses a free-running phase, allowing you to hear the sidechain effect while playing your MIDI instruments live.
 - **Tempo Synced**: Always stays perfectly locked to your DAW's host BPM and PPQ when playing.
