@@ -346,6 +346,7 @@ void PumpItAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     }
     if (xml != nullptr) {
         xml->setAttribute("CUSTOM_CURVE_STRING", curveString);
+        xml->setAttribute("THEME_INDEX", themeIndex.load());
         
         // FORCIBLY save parameters as attributes to completely bypass any VST3 APVTS host bugs
         xml->setAttribute("FORCE_MIX", apvts.getRawParameterValue("MIX")->load());
@@ -376,6 +377,7 @@ void PumpItAudioProcessor::setStateInformation (const void* data, int sizeInByte
             apvts.getParameter("SHAPE")->setValueNotifyingHost(apvts.getParameter("SHAPE")->convertTo0to1((float)xmlState->getDoubleAttribute("FORCE_SHAPE")));
 
         // Load custom curve points from the string attribute
+        themeIndex.store (xmlState->getIntAttribute("THEME_INDEX", 0));
         juce::String curveString = xmlState->getStringAttribute("CUSTOM_CURVE_STRING", "");
         if (curveString.isNotEmpty())
         {

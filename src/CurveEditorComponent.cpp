@@ -65,7 +65,7 @@ void CurveEditorComponent::paint (juce::Graphics& g)
     auto bounds = getLocalBounds().toFloat();
     
     // Glassmorphic Card Background
-    g.setColour (juce::Colour (0xff0e121b));
+    g.setColour (canvasBgColour);
     g.fillRoundedRectangle (bounds, 10.0f);
     g.setColour (juce::Colours::white.withAlpha (0.07f));
     g.drawRoundedRectangle (bounds, 10.0f, 1.0f);
@@ -100,7 +100,8 @@ void CurveEditorComponent::paint (juce::Graphics& g)
         g.setColour (juce::Colours::white.withAlpha (0.06f));
         g.drawLine (startX, gy, startX + width, gy, 1.0f);
         g.setColour (juce::Colours::white.withAlpha (0.22f));
-        g.drawText (gainLabels[i], (int) startX + 4, (int) gy - 12, 32, 12, juce::Justification::centredLeft, false);
+        int labelY = (i == 2) ? (int) gy + 2 : (int) gy - 13;
+        g.drawText (gainLabels[i], (int) startX + 4, labelY, 32, 12, juce::Justification::centredLeft, false);
     }
 
     // Draw Oscilloscope
@@ -134,8 +135,8 @@ void CurveEditorComponent::paint (juce::Graphics& g)
     g.setColour (juce::Colours::white.withAlpha(0.1f));
     g.fillPath (inPath);
 
-    // Compressed Audio (Dark Cyan fill)
-    g.setColour (juce::Colours::cyan.withAlpha(0.2f)); 
+    // Compressed Audio (Themed Accent fill)
+    g.setColour (accentColour.withAlpha(0.2f)); 
     g.fillPath (outPath);
 
     // Draw the selected Curve Shape
@@ -167,13 +168,13 @@ void CurveEditorComponent::paint (juce::Graphics& g)
     fillPath.closeSubPath();
 
     // Draw Fill
-    juce::ColourGradient fillGrad(juce::Colours::cyan.withAlpha(0.5f), startX, drawArea.getY(),
-                                  juce::Colours::cyan.withAlpha(0.0f), startX, bottomY, false);
+    juce::ColourGradient fillGrad(accentColour.withAlpha(0.45f), startX, drawArea.getY(),
+                                  accentColour.withAlpha(0.0f), startX, bottomY, false);
     g.setGradientFill(fillGrad);
     g.fillPath(fillPath);
 
     // Draw 2-Layer Neon Glow Stroke
-    auto cyan = juce::Colour (0xff00f0ff);
+    auto cyan = accentColour;
     g.setColour (cyan.withAlpha (0.18f));
     g.strokePath (curvePath, juce::PathStrokeType(6.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.setColour (cyan);
@@ -202,7 +203,7 @@ void CurveEditorComponent::paint (juce::Graphics& g)
             float y2 = drawArea.getBottom() - (getCurveValueAt(p2) * drawArea.getHeight());
             
             float alpha = 0.8f * (1.0f - (i / 40.0f));
-            g.setColour (juce::Colours::cyan.withAlpha (alpha));
+            g.setColour (accentColour.withAlpha (alpha));
             g.drawLine (x1, y1, x2, y2, 6.0f);
         }
 
@@ -211,7 +212,7 @@ void CurveEditorComponent::paint (juce::Graphics& g)
         g.drawLine (playheadX, drawArea.getY(), playheadX, drawArea.getBottom(), 1.0f);
 
         // Glowing Point
-        g.setColour (juce::Colours::cyan.withAlpha(0.6f));
+        g.setColour (accentColour.withAlpha(0.6f));
         g.fillEllipse (playheadX - 8.0f, currentY - 8.0f, 16.0f, 16.0f);
         g.setColour (juce::Colours::white);
         g.fillEllipse (playheadX - 3.0f, currentY - 3.0f, 6.0f, 6.0f);

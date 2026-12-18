@@ -32,6 +32,7 @@ public:
     std::mutex customCurveMutex;
     std::atomic<bool> curveStateJustLoaded { false };
     std::atomic<float> currentGainReduction { 1.0f };
+    std::atomic<int> themeIndex { 0 };
     float getCustomCurveValue(float phase);
 
     const juce::String getName() const override;

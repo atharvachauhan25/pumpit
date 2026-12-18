@@ -37,6 +37,9 @@ public:
     std::function<void()> onCurveChanged;
     std::function<void()> onSwitchToCustom;
 
+    juce::Colour accentColour { 0xff00f0ff };
+    juce::Colour canvasBgColour { 0xff0e121b };
+
 private:
     float currentPlayheadPhase { 0.0f };
     int draggingNodeIndex { -1 };

@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include "PluginProcessor.h"
 #include "CurveEditorComponent.h"
+#include "Themes.h"
 
 class PumpItLookAndFeel : public juce::LookAndFeel_V4
 {
@@ -146,6 +147,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void timerCallback() override;
+    void applyTheme (int index);
 
 private:
     PumpItAudioProcessor& audioProcessor;
@@ -167,6 +169,7 @@ private:
     juce::TextButton nextShapeBtn { ">" };
     juce::TextButton resetCurveBtn { "Reset" };
 
+    juce::ComboBox themeBox;
     juce::TextButton divButtons[6];
     float smoothedGR { 1.0f };
 

@@ -85,6 +85,18 @@ PumpItAudioProcessorEditor::PumpItAudioProcessorEditor (PumpItAudioProcessor& p)
     };
     addAndMakeVisible (resetCurveBtn);
 
+    // Theme Selector
+    const auto& themes = getPumpItThemes();
+    for (int i = 0; i < (int) themes.size(); ++i)
+        themeBox.addItem (themes[i].name, i + 1);
+    themeBox.setSelectedId (juce::jlimit (1, 5, audioProcessor.themeIndex.load() + 1), juce::dontSendNotification);
+    themeBox.onChange = [this]() {
+        int idx = themeBox.getSelectedId() - 1;
+        applyTheme (idx);
+    };
+    addAndMakeVisible (themeBox);
+    applyTheme (audioProcessor.themeIndex.load());
+
     // Configure Shape ComboBox
     shapeBox.addItemList (juce::StringArray { "Standard", "Tight", "Heavy", "Extreme", "Linear", "Classic SC", "Sine", "Triangle", "Soft Gate 25", "Soft Gate 50", "Hard Gate 25", "Hard Gate 50", "Reverse", "Staircase", "Double Pump", "Custom (Draw)" }, 1);
     addAndMakeVisible (shapeBox);
@@ -168,42 +180,66 @@ void PumpItAudioProcessorEditor::timerCallback()
     curveEditor.repaint();
 }
 
+void PumpItAudioProcessorEditor::applyTheme (int index)
+{
+    const auto& themes = getPumpItThemes();
+    int idx = juce::jlimit (0, (int) themes.size() - 1, index);
+    audioProcessor.themeIndex.store (idx);
+    const auto& t = themes[idx];
+
+    auto accent = juce::Colour (t.accent);
+    customLookAndFeel.setColour (juce::Slider::thumbColourId, accent);
+    customLookAndFeel.setColour (juce::Slider::rotarySliderFillColourId, accent);
+    customLookAndFeel.setColour (juce::ComboBox::arrowColourId, accent);
+    customLookAndFeel.setColour (juce::PopupMenu::highlightedBackgroundColourId, accent.withAlpha (0.18f));
+    customLookAndFeel.setColour (juce::PopupMenu::highlightedTextColourId, accent);
+
+    for (int i = 0; i < 6; ++i)
+    {
+        divButtons[i].setColour (juce::TextButton::buttonOnColourId, accent.withAlpha (0.20f));
+        divButtons[i].setColour (juce::TextButton::textColourOnId, accent);
+    }
+
+    curveEditor.accentColour = accent;
+    curveEditor.canvasBgColour = juce::Colour (t.canvasBg);
+    curveEditor.repaint();
+    repaint();
+}
+
 void PumpItAudioProcessorEditor::paint (juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
+    const auto& t = getPumpItThemes()[juce::jlimit (0, 4, audioProcessor.themeIndex.load())];
+    auto accent = juce::Colour (t.accent);
+    auto accentDark = juce::Colour (t.accentDark);
 
-    // Rich dark navy-black background with subtle vertical depth
-    juce::ColourGradient bgGrad (juce::Colour(0xff0f121a), 0.0f, 0.0f,
-                                 juce::Colour(0xff090b10), 0.0f, bounds.getHeight(), false);
+    // Rich dark background with subtle vertical depth
+    juce::ColourGradient bgGrad (juce::Colour(t.bgTop), 0.0f, 0.0f,
+                                 juce::Colour(t.bgBottom), 0.0f, bounds.getHeight(), false);
     g.setGradientFill (bgGrad);
     g.fillRect (bounds);
 
     // Stylized Header: PUMP // IT
+    juce::Font titleFont (24.0f, juce::Font::bold);
+    juce::Font slashFont (18.0f, juce::Font::plain);
+    int pumpW = titleFont.getStringWidth ("PUMP") + 2;
+    int slashW = slashFont.getStringWidth ("//") + 6;
+
     g.setColour (juce::Colour(0xffeef2f6));
-    g.setFont (juce::Font (24.0f, juce::Font::bold));
-    g.drawText ("PUMP", 24, 14, 78, 32, juce::Justification::centredLeft, true);
+    g.setFont (titleFont);
+    g.drawText ("PUMP", 20, 14, pumpW, 30, juce::Justification::centredLeft, false);
 
     g.setColour (juce::Colour(0xff4a5568));
-    g.setFont (juce::Font (20.0f, juce::Font::plain));
-    g.drawText ("//", 98, 14, 24, 32, juce::Justification::centred, true);
+    g.setFont (slashFont);
+    g.drawText ("//", 20 + pumpW, 14, slashW, 30, juce::Justification::centred, false);
 
-    g.setColour (juce::Colour(0xff00f0ff));
-    g.setFont (juce::Font (24.0f, juce::Font::bold));
-    g.drawText ("IT", 122, 14, 40, 32, juce::Justification::centredLeft, true);
-
-    // v1.0 Pill Badge
-    juce::Rectangle<float> badge (158.0f, 22.0f, 38.0f, 17.0f);
-    g.setColour (juce::Colour(0xff00f0ff).withAlpha (0.12f));
-    g.fillRoundedRectangle (badge, 8.5f);
-    g.setColour (juce::Colour(0xff00f0ff).withAlpha (0.35f));
-    g.drawRoundedRectangle (badge, 8.5f, 1.0f);
-    g.setColour (juce::Colour(0xff00f0ff));
-    g.setFont (juce::Font (10.5f, juce::Font::bold));
-    g.drawText ("v1.0", badge.toNearestInt(), juce::Justification::centred, true);
+    g.setColour (accent);
+    g.setFont (titleFont);
+    g.drawText ("IT", 20 + pumpW + slashW, 14, 40, 30, juce::Justification::centredLeft, false);
 
     // Live Gain Reduction (GR) Meter on the right of the curve display
     auto meterBounds = juce::Rectangle<float> (bounds.getWidth() - 36.0f, 56.0f, 16.0f, 222.0f);
-    g.setColour (juce::Colour(0xff0e121b));
+    g.setColour (juce::Colour(t.canvasBg));
     g.fillRoundedRectangle (meterBounds, 5.0f);
     g.setColour (juce::Colours::white.withAlpha (0.07f));
     g.drawRoundedRectangle (meterBounds, 5.0f, 1.0f);
@@ -215,8 +251,8 @@ void PumpItAudioProcessorEditor::paint (juce::Graphics& g)
     {
         juce::Rectangle<float> grBar (meterBounds.getX() + 4.0f, meterBounds.getY() + 4.0f,
                                       meterBounds.getWidth() - 8.0f, barH);
-        juce::ColourGradient grGrad (juce::Colour(0xff00f0ff), grBar.getX(), grBar.getY(),
-                                     juce::Colour(0xff0088aa), grBar.getX(), grBar.getBottom(), false);
+        juce::ColourGradient grGrad (accent, grBar.getX(), grBar.getY(),
+                                     accentDark, grBar.getX(), grBar.getBottom(), false);
         g.setGradientFill (grGrad);
         g.fillRoundedRectangle (grBar, 2.5f);
     }
@@ -228,7 +264,7 @@ void PumpItAudioProcessorEditor::paint (juce::Graphics& g)
 
     auto drawModuleCard = [&](juce::Rectangle<float> card, bool hasLed)
     {
-        g.setColour (juce::Colour(0xff121620));
+        g.setColour (juce::Colour(t.cardBg));
         g.fillRoundedRectangle (card, 10.0f);
         g.setColour (juce::Colours::white.withAlpha (0.06f));
         g.drawRoundedRectangle (card, 10.0f, 1.0f);
@@ -245,9 +281,9 @@ void PumpItAudioProcessorEditor::paint (juce::Graphics& g)
 
         if (hasLed)
         {
-            g.setColour (juce::Colour(0xff00f0ff).withAlpha (0.35f));
+            g.setColour (accent.withAlpha (0.35f));
             g.fillEllipse (card.getX() + 14.0f, card.getY() + 11.0f, 8.0f, 8.0f);
-            g.setColour (juce::Colour(0xff00f0ff));
+            g.setColour (accent);
             g.fillEllipse (card.getX() + 16.0f, card.getY() + 13.0f, 4.0f, 4.0f);
         }
     };
@@ -286,10 +322,11 @@ void PumpItAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds();
     
-    // Header space with < [ Shape ] > Preset Browser + Reset
+    // Header space with Theme Selector + < [ Shape ] > Preset Browser + Reset
     auto headerArea = area.removeFromTop (56);
-    resetCurveBtn.setBounds (getWidth() - 68, 15, 48, 26);
-    auto presetArea = juce::Rectangle<int> (getWidth() - 280, 15, 206, 26);
+    themeBox.setBounds (145, 15, 132, 26);
+    resetCurveBtn.setBounds (getWidth() - 70, 15, 50, 26);
+    auto presetArea = juce::Rectangle<int> (getWidth() - 286, 15, 206, 26);
     prevShapeBtn.setBounds (presetArea.removeFromLeft (26));
     presetArea.removeFromLeft (4);
     nextShapeBtn.setBounds (presetArea.removeFromRight (26));
