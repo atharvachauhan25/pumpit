@@ -23,12 +23,13 @@ It offers perfectly tempo-synced volume modulation to create that classic pumpin
 
 ## Themes
 
-<p align="center">
-  <img src="assets/theme_amber.png" alt="Amber Analog Theme" width="295"/>
-  <img src="assets/theme_ultraviolet.png" alt="Ultraviolet Theme" width="295"/><br/>
-  <img src="assets/theme_emerald.png" alt="Emerald Studio Theme" width="295"/>
-  <img src="assets/theme_monochrome.png" alt="Monochrome Pro Theme" width="295"/>
-</p>
+| **Amber Analog** | **Ultraviolet** |
+| :---: | :---: |
+| ![Amber Analog Theme](assets/theme_amber.png) | ![Ultraviolet Theme](assets/theme_ultraviolet.png) |
+
+| **Emerald Studio** | **Monochrome Pro** |
+| :---: | :---: |
+| ![Emerald Studio Theme](assets/theme_emerald.png) | ![Monochrome Pro Theme](assets/theme_monochrome.png) |
 
 ## Formats Supported
 - VST3 (Windows/macOS)
