@@ -145,7 +145,7 @@ void PumpItAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock
 
     // ~2ms smoothing to remove wrap-around clicks and pops
     if (sampleRate > 0)
-        envelopeAlpha = static_cast<float> (std::exp (-1.0 / (sampleRate * 0.002)));
+        envelopeAlpha = static_cast<float> (std::exp (-1.0 / (sampleRate * 0.004)));
 }
 
 void PumpItAudioProcessor::releaseResources()
@@ -238,12 +238,21 @@ void PumpItAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
         while (hostPhase < 0.0f) hostPhase += 1.0f;
         while (hostPhase >= 1.0f) hostPhase -= 1.0f;
         
-        // Prevent block-boundary pops: Only snap our internal phase to the host phase 
-        // if they drift too far apart (e.g. user clicked a new spot on the timeline).
-        float phaseDiff = std::abs (currentPhase - hostPhase);
-        if (phaseDiff > 0.05f && phaseDiff < 0.95f) 
+        // Prevent block-boundary pops: gently PLL-track hostPhase when close,
+        // and only hard-snap if they are far apart (e.g. user clicked a new spot on the timeline).
+        float signedDiff = hostPhase - currentPhase;
+        if (signedDiff > 0.5f)  signedDiff -= 1.0f;
+        if (signedDiff < -0.5f) signedDiff += 1.0f;
+
+        if (std::abs (signedDiff) > 0.05f)
         {
             currentPhase = hostPhase;
+        }
+        else
+        {
+            currentPhase += signedDiff * 0.1f;
+            if (currentPhase < 0.0f) currentPhase += 1.0f;
+            if (currentPhase >= 1.0f) currentPhase -= 1.0f;
         }
     }
 
