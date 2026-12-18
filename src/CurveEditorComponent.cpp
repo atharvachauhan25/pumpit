@@ -16,7 +16,7 @@ CurveEditorComponent::~CurveEditorComponent()
 
 juce::Rectangle<float> CurveEditorComponent::getDrawArea() const
 {
-    return getLocalBounds().toFloat().reduced(10.0f);
+    return getLocalBounds().toFloat().reduced(14.0f);
 }
 
 juce::Point<float> CurveEditorComponent::getPixelFromNorm (juce::Point<float> normPoint) const
@@ -64,20 +64,44 @@ void CurveEditorComponent::paint (juce::Graphics& g)
 {
     auto bounds = getLocalBounds().toFloat();
     
-    // Background
-    g.setColour (juce::Colour (0xff252525));
+    // Glassmorphic Card Background
+    g.setColour (juce::Colour (0xff0e121b));
     g.fillRoundedRectangle (bounds, 10.0f);
-    g.setColour (juce::Colours::grey);
-    g.drawRoundedRectangle (bounds, 10.0f, 2.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.07f));
+    g.drawRoundedRectangle (bounds, 10.0f, 1.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.14f));
+    g.drawLine (bounds.getX() + 10.0f, bounds.getY() + 0.5f,
+                bounds.getRight() - 10.0f, bounds.getY() + 0.5f, 1.0f);
 
     auto drawArea = getDrawArea();
     g.saveState();
-    g.reduceClipRegion (drawArea.toNearestInt());
+    g.reduceClipRegion (drawArea.toNearestInt().expanded (6));
 
     float startX = drawArea.getX();
     float width = drawArea.getWidth();
     float bottomY = drawArea.getBottom();
     float height = drawArea.getHeight();
+
+    // Precision Studio Beat & Gain Grid
+    for (int i = 1; i < 16; ++i)
+    {
+        float gx = startX + (width * (float) i / 16.0f);
+        bool isBeat = (i % 4 == 0);
+        g.setColour (juce::Colours::white.withAlpha (isBeat ? 0.08f : 0.025f));
+        g.drawLine (gx, drawArea.getY(), gx, bottomY, 1.0f);
+    }
+
+    const float gainLevels[3] = { 0.0f, 0.5f, 1.0f };
+    const char* gainLabels[3] = { "-inf", "-6dB", "0dB" };
+    g.setFont (9.5f);
+    for (int i = 0; i < 3; ++i)
+    {
+        float gy = bottomY - gainLevels[i] * height;
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.drawLine (startX, gy, startX + width, gy, 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.22f));
+        g.drawText (gainLabels[i], (int) startX + 4, (int) gy - 12, 32, 12, juce::Justification::centredLeft, false);
+    }
 
     // Draw Oscilloscope
     juce::Path inPath;
@@ -148,8 +172,11 @@ void CurveEditorComponent::paint (juce::Graphics& g)
     g.setGradientFill(fillGrad);
     g.fillPath(fillPath);
 
-    // Draw Stroke
-    g.setColour (juce::Colours::cyan);
+    // Draw 2-Layer Neon Glow Stroke
+    auto cyan = juce::Colour (0xff00f0ff);
+    g.setColour (cyan.withAlpha (0.18f));
+    g.strokePath (curvePath, juce::PathStrokeType(6.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour (cyan);
     g.strokePath (curvePath, juce::PathStrokeType(2.5f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     // 2. Draw Playhead Trail and Dot
@@ -281,6 +308,18 @@ void CurveEditorComponent::mouseDrag (const juce::MouseEvent& e)
     if (draggingNodeIndex >= 0 && draggingNodeIndex < points.size())
     {
         auto norm = getNormFromPixel(e.position);
+
+        // Magnetic snap to 1/16th X grid and 0dB / -6dB / -inf Y grid (unless Alt is held)
+        if (! e.mods.isAltDown())
+        {
+            float gridX = std::round (norm.x * 16.0f) / 16.0f;
+            if (std::abs (norm.x - gridX) < 0.02f)
+                norm.x = gridX;
+
+            float gridY = std::round (norm.y * 2.0f) / 2.0f;
+            if (std::abs (norm.y - gridY) < 0.035f)
+                norm.y = gridY;
+        }
         
         if (draggingNodeIndex == 0) norm.x = 0.0f;
         if (draggingNodeIndex == points.size() - 1) norm.x = 1.0f;
@@ -318,7 +357,58 @@ void CurveEditorComponent::mouseUp (const juce::MouseEvent& e)
 
 void CurveEditorComponent::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (shapeIndex != 15) return;
+    if (shapeIndex != 15)
+    {
+        // Copy current preset shape into minimal custom control points, then add a node at the double-click
+        points.clear();
+        switch (shapeIndex)
+        {
+            case 0:  points = { {0.0f, 0.0f, -2.5f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 1:  points = { {0.0f, 0.0f, -5.0f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 2:  points = { {0.0f, 0.0f,  1.5f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 3:  points = { {0.0f, 0.0f,  4.0f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 4:  points = { {0.0f, 0.0f,  0.0f}, {0.97f, 0.97f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 5:  points = { {0.0f, 0.0f,  2.5f}, {0.5f, 0.5f, -2.5f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 6:  points = { {0.0f, 0.0f, -2.0f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 7:  points = { {0.0f, 0.0f,  0.0f}, {0.5f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 8:  points = { {0.0f, 0.0f,  0.0f}, {0.25f, 0.0f, 0.0f}, {0.75f, 1.0f, 0.0f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 9:  points = { {0.0f, 0.0f,  0.0f}, {0.5f, 0.0f, 0.0f}, {0.97f, 0.94f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 10: points = { {0.0f, 0.0f,  0.0f}, {0.25f, 0.0f, 0.0f}, {0.26f, 1.0f, 0.0f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 11: points = { {0.0f, 0.0f,  0.0f}, {0.5f, 0.0f, 0.0f}, {0.51f, 1.0f, 0.0f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 12: points = { {0.0f, 0.0f,  6.0f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 13: points = { {0.0f, 0.0f,  0.0f}, {0.33f, 0.0f, 0.0f}, {0.34f, 0.5f, 0.0f}, {0.66f, 0.5f, 0.0f}, {0.67f, 1.0f, 0.0f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            case 14: points = { {0.0f, 0.0f, -2.5f}, {0.49f, 1.0f, 0.0f}, {0.5f, 0.0f, -2.5f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+            default: points = { {0.0f, 0.0f, -2.5f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} }; break;
+        }
+
+        auto clickNorm = getNormFromPixel(e.position);
+        bool tooClose = false;
+        for (const auto& pt : points)
+        {
+            if (std::abs (pt.x - clickNorm.x) < 0.015f)
+            {
+                tooClose = true;
+                break;
+            }
+        }
+        if (! tooClose && clickNorm.x > 0.0f && clickNorm.x < 1.0f)
+        {
+            for (auto it = points.begin(); it != points.end(); ++it)
+            {
+                if (it->x > clickNorm.x)
+                {
+                    points.insert (it, { clickNorm.x, clickNorm.y, 0.0f });
+                    break;
+                }
+            }
+        }
+
+        shapeIndex = 15;
+        if (onCurveChanged) onCurveChanged();
+        if (onSwitchToCustom) onSwitchToCustom();
+        repaint();
+        return;
+    }
 
     auto clickNorm = getNormFromPixel(e.position);
     for (size_t i = 1; i < points.size() - 1; ++i) 

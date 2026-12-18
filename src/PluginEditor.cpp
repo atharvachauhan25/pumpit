@@ -9,6 +9,7 @@ PumpItAudioProcessorEditor::PumpItAudioProcessorEditor (PumpItAudioProcessor& p)
     // Mix Slider
     mixSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     mixSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    mixSlider.setMouseDragSensitivity (320);
     addAndMakeVisible (mixSlider);
     mixAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "MIX", mixSlider);
     
@@ -20,6 +21,7 @@ PumpItAudioProcessorEditor::PumpItAudioProcessorEditor (PumpItAudioProcessor& p)
     // Shift Slider
     shiftSlider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     shiftSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    shiftSlider.setMouseDragSensitivity (420);
     addAndMakeVisible (shiftSlider);
     shiftAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(audioProcessor.apvts, "SHIFT", shiftSlider);
     
@@ -28,25 +30,65 @@ PumpItAudioProcessorEditor::PumpItAudioProcessorEditor (PumpItAudioProcessor& p)
     shiftLabel.setColour(juce::Label::textColourId, juce::Colours::grey);
     addAndMakeVisible (shiftLabel);
 
-    // Division ComboBox
-    divisionBox.addItemList (juce::StringArray { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32" }, 1);
-    addAndMakeVisible (divisionBox);
-    divisionAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, "DIVISION", divisionBox);
+    // Division Segmented Pill Buttons
+    const char* divNames[6] = { "1/1", "1/2", "1/4", "1/8", "1/16", "1/32" };
+    for (int i = 0; i < 6; ++i)
+    {
+        divButtons[i].setButtonText (divNames[i]);
+        divButtons[i].setClickingTogglesState (false);
+        divButtons[i].setColour (juce::TextButton::buttonColourId, juce::Colour(0xff161a24));
+        divButtons[i].setColour (juce::TextButton::buttonOnColourId, juce::Colour(0xff00f0ff).withAlpha (0.20f));
+        divButtons[i].setColour (juce::TextButton::textColourOffId, juce::Colour(0xff8b95a5));
+        divButtons[i].setColour (juce::TextButton::textColourOnId, juce::Colour(0xff00f0ff));
+        divButtons[i].onClick = [this, i]() {
+            if (auto* param = audioProcessor.apvts.getParameter ("DIVISION"))
+            {
+                param->beginChangeGesture();
+                param->setValueNotifyingHost (param->convertTo0to1 ((float) i));
+                param->endChangeGesture();
+            }
+        };
+        addAndMakeVisible (divButtons[i]);
+    }
 
-    divisionLabel.setText ("Division", juce::dontSendNotification);
+    divisionLabel.setText ("DIVISION", juce::dontSendNotification);
     divisionLabel.setJustificationType (juce::Justification::centred);
-    divisionLabel.setColour(juce::Label::textColourId, juce::Colours::grey);
+    divisionLabel.setFont (juce::Font (10.5f, juce::Font::bold));
+    divisionLabel.setColour (juce::Label::textColourId, juce::Colour(0xff8b95a5));
     addAndMakeVisible (divisionLabel);
+
+    // Preset Browser (< Shape >)
+    prevShapeBtn.setColour (juce::TextButton::buttonColourId, juce::Colour(0xff161a24));
+    prevShapeBtn.setColour (juce::TextButton::textColourOffId, juce::Colour(0xff8b95a5));
+    prevShapeBtn.onClick = [this]() {
+        int cur = shapeBox.getSelectedId();
+        int next = (cur <= 1) ? 16 : cur - 1;
+        shapeBox.setSelectedId (next, juce::sendNotificationSync);
+    };
+    addAndMakeVisible (prevShapeBtn);
+
+    nextShapeBtn.setColour (juce::TextButton::buttonColourId, juce::Colour(0xff161a24));
+    nextShapeBtn.setColour (juce::TextButton::textColourOffId, juce::Colour(0xff8b95a5));
+    nextShapeBtn.onClick = [this]() {
+        int cur = shapeBox.getSelectedId();
+        int next = (cur >= 16) ? 1 : cur + 1;
+        shapeBox.setSelectedId (next, juce::sendNotificationSync);
+    };
+    addAndMakeVisible (nextShapeBtn);
+
+    resetCurveBtn.setColour (juce::TextButton::buttonColourId, juce::Colour(0xff161a24));
+    resetCurveBtn.setColour (juce::TextButton::textColourOffId, juce::Colour(0xff8b95a5));
+    resetCurveBtn.onClick = [this]() {
+        curveEditor.points = { {0.0f, 0.0f, -2.5f}, {0.97f, 1.0f, 0.0f}, {1.0f, 0.0f, 0.0f} };
+        if (curveEditor.onCurveChanged) curveEditor.onCurveChanged();
+        curveEditor.repaint();
+    };
+    addAndMakeVisible (resetCurveBtn);
 
     // Configure Shape ComboBox
     shapeBox.addItemList (juce::StringArray { "Standard", "Tight", "Heavy", "Extreme", "Linear", "Classic SC", "Sine", "Triangle", "Soft Gate 25", "Soft Gate 50", "Hard Gate 25", "Hard Gate 50", "Reverse", "Staircase", "Double Pump", "Custom (Draw)" }, 1);
     addAndMakeVisible (shapeBox);
     shapeAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(audioProcessor.apvts, "SHAPE", shapeBox);
-
-    shapeLabel.setText ("Shape", juce::dontSendNotification);
-    shapeLabel.setJustificationType (juce::Justification::centred);
-    shapeLabel.setColour(juce::Label::textColourId, juce::Colours::grey);
-    addAndMakeVisible (shapeLabel);
 
     // Curve Editor Component
     addAndMakeVisible (curveEditor);
@@ -76,6 +118,10 @@ PumpItAudioProcessorEditor::PumpItAudioProcessorEditor (PumpItAudioProcessor& p)
         }
     };
 
+    curveEditor.onSwitchToCustom = [this]() {
+        shapeBox.setSelectedId (16, juce::sendNotificationSync);
+    };
+
     setSize (600, 440); // Increased height slightly for header/footer
     startTimerHz(30); 
 }
@@ -94,8 +140,17 @@ void PumpItAudioProcessorEditor::timerCallback()
         audioProcessor.curveStateJustLoaded = false;
     }
 
-    int shapeIndex = audioProcessor.apvts.getRawParameterValue("SHAPE")->load();
+    int shapeIndex = (int) audioProcessor.apvts.getRawParameterValue("SHAPE")->load();
     curveEditor.shapeIndex = shapeIndex;
+
+    int divIndex = (int) audioProcessor.apvts.getRawParameterValue("DIVISION")->load();
+    for (int i = 0; i < 6; ++i)
+        divButtons[i].setToggleState (i == divIndex, juce::dontSendNotification);
+
+    float targetGR = audioProcessor.getCurrentGainReduction();
+    smoothedGR = smoothedGR * 0.65f + targetGR * 0.35f;
+    repaint (getWidth() - 42, 54, 24, 224);
+    repaint (20, 288, getWidth() - 40, 128);
 
     // Copy scope data for oscilloscope
     std::copy(std::begin(audioProcessor.inputScope), std::end(audioProcessor.inputScope), std::begin(curveEditor.inputScope));
@@ -115,69 +170,174 @@ void PumpItAudioProcessorEditor::timerCallback()
 
 void PumpItAudioProcessorEditor::paint (juce::Graphics& g)
 {
-    // Sleek solid dark background
-    g.fillAll (juce::Colour(0xff121212)); 
+    auto bounds = getLocalBounds().toFloat();
 
-    // Draw Modern Title (Top Left)
-    g.setColour (juce::Colours::white);
-    g.setFont (juce::Font(28.0f, juce::Font::bold));
-    g.drawText ("PUMP", 25, 15, 100, 40, juce::Justification::centredLeft, true);
-    
-    g.setColour (juce::Colours::cyan);
-    g.drawText ("IT", 108, 15, 100, 40, juce::Justification::centredLeft, true);
+    // Rich dark navy-black background with subtle vertical depth
+    juce::ColourGradient bgGrad (juce::Colour(0xff0f121a), 0.0f, 0.0f,
+                                 juce::Colour(0xff090b10), 0.0f, bounds.getHeight(), false);
+    g.setGradientFill (bgGrad);
+    g.fillRect (bounds);
 
-    // Subtle Brand Name (Far Down Right)
-    g.setColour (juce::Colour(0xff555555));
-    g.setFont (11.0f);
-    g.drawText ("by Atharva Chauhan", getWidth() - 150, getHeight() - 25, 130, 20, juce::Justification::centredRight, true);
+    // Stylized Header: PUMP // IT
+    g.setColour (juce::Colour(0xffeef2f6));
+    g.setFont (juce::Font (24.0f, juce::Font::bold));
+    g.drawText ("PUMP", 24, 14, 78, 32, juce::Justification::centredLeft, true);
+
+    g.setColour (juce::Colour(0xff4a5568));
+    g.setFont (juce::Font (20.0f, juce::Font::plain));
+    g.drawText ("//", 98, 14, 24, 32, juce::Justification::centred, true);
+
+    g.setColour (juce::Colour(0xff00f0ff));
+    g.setFont (juce::Font (24.0f, juce::Font::bold));
+    g.drawText ("IT", 122, 14, 40, 32, juce::Justification::centredLeft, true);
+
+    // v1.0 Pill Badge
+    juce::Rectangle<float> badge (158.0f, 22.0f, 38.0f, 17.0f);
+    g.setColour (juce::Colour(0xff00f0ff).withAlpha (0.12f));
+    g.fillRoundedRectangle (badge, 8.5f);
+    g.setColour (juce::Colour(0xff00f0ff).withAlpha (0.35f));
+    g.drawRoundedRectangle (badge, 8.5f, 1.0f);
+    g.setColour (juce::Colour(0xff00f0ff));
+    g.setFont (juce::Font (10.5f, juce::Font::bold));
+    g.drawText ("v1.0", badge.toNearestInt(), juce::Justification::centred, true);
+
+    // Live Gain Reduction (GR) Meter on the right of the curve display
+    auto meterBounds = juce::Rectangle<float> (bounds.getWidth() - 36.0f, 56.0f, 16.0f, 222.0f);
+    g.setColour (juce::Colour(0xff0e121b));
+    g.fillRoundedRectangle (meterBounds, 5.0f);
+    g.setColour (juce::Colours::white.withAlpha (0.07f));
+    g.drawRoundedRectangle (meterBounds, 5.0f, 1.0f);
+
+    float grAmount = 1.0f - std::clamp (smoothedGR, 0.0f, 1.0f);
+    float barMaxH = meterBounds.getHeight() - 8.0f;
+    float barH = grAmount * barMaxH;
+    if (barH > 1.0f)
+    {
+        juce::Rectangle<float> grBar (meterBounds.getX() + 4.0f, meterBounds.getY() + 4.0f,
+                                      meterBounds.getWidth() - 8.0f, barH);
+        juce::ColourGradient grGrad (juce::Colour(0xff00f0ff), grBar.getX(), grBar.getY(),
+                                     juce::Colour(0xff0088aa), grBar.getX(), grBar.getBottom(), false);
+        g.setGradientFill (grGrad);
+        g.fillRoundedRectangle (grBar, 2.5f);
+    }
+
+    // 3 Hardware Module Cards (MIX | DIVISION | SHIFT)
+    auto stripBounds = juce::Rectangle<float> (20.0f, 290.0f, bounds.getWidth() - 40.0f, 124.0f);
+    float gap = 10.0f;
+    float cardW = (stripBounds.getWidth() - gap * 2.0f) / 3.0f;
+
+    auto drawModuleCard = [&](juce::Rectangle<float> card, bool hasLed)
+    {
+        g.setColour (juce::Colour(0xff121620));
+        g.fillRoundedRectangle (card, 10.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.06f));
+        g.drawRoundedRectangle (card, 10.0f, 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.12f));
+        g.drawLine (card.getX() + 10.0f, card.getY() + 0.5f,
+                    card.getRight() - 10.0f, card.getY() + 0.5f, 1.0f);
+
+        // Tiny corner screws
+        g.setColour (juce::Colours::white.withAlpha (0.10f));
+        g.fillEllipse (card.getX() + 6.0f, card.getY() + 6.0f, 3.0f, 3.0f);
+        g.fillEllipse (card.getRight() - 9.0f, card.getY() + 6.0f, 3.0f, 3.0f);
+        g.fillEllipse (card.getX() + 6.0f, card.getBottom() - 9.0f, 3.0f, 3.0f);
+        g.fillEllipse (card.getRight() - 9.0f, card.getBottom() - 9.0f, 3.0f, 3.0f);
+
+        if (hasLed)
+        {
+            g.setColour (juce::Colour(0xff00f0ff).withAlpha (0.35f));
+            g.fillEllipse (card.getX() + 14.0f, card.getY() + 11.0f, 8.0f, 8.0f);
+            g.setColour (juce::Colour(0xff00f0ff));
+            g.fillEllipse (card.getX() + 16.0f, card.getY() + 13.0f, 4.0f, 4.0f);
+        }
+    };
+
+    auto mixCard   = juce::Rectangle<float> (stripBounds.getX(), stripBounds.getY(), cardW, stripBounds.getHeight());
+    auto divCard   = juce::Rectangle<float> (stripBounds.getX() + cardW + gap, stripBounds.getY(), cardW, stripBounds.getHeight());
+    auto shiftCard = juce::Rectangle<float> (stripBounds.getX() + (cardW + gap) * 2.0f, stripBounds.getY(), cardW, stripBounds.getHeight());
+
+    drawModuleCard (mixCard, true);
+    drawModuleCard (divCard, false);
+    drawModuleCard (shiftCard, true);
+
+    // Value pills below Mix & Shift knobs
+    auto drawValuePill = [&](juce::Rectangle<float> card, float val)
+    {
+        auto pill = juce::Rectangle<float> (card.getCentreX() - 24.0f, card.getBottom() - 23.0f, 48.0f, 16.0f);
+        g.setColour (juce::Colour(0xff0b0d13));
+        g.fillRoundedRectangle (pill, 4.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.08f));
+        g.drawRoundedRectangle (pill, 4.0f, 1.0f);
+        g.setColour (juce::Colour(0xffeef2f6));
+        g.setFont (juce::Font (10.5f, juce::Font::bold));
+        g.drawText (juce::String (val, 0) + "%", pill.toNearestInt(), juce::Justification::centred, false);
+    };
+
+    drawValuePill (mixCard, (float) mixSlider.getValue());
+    drawValuePill (shiftCard, (float) shiftSlider.getValue());
+
+    // Subtle Brand Name (Bottom Right)
+    g.setColour (juce::Colour(0xff4a5568));
+    g.setFont (10.5f);
+    g.drawText ("by Atharva Chauhan", getWidth() - 150, getHeight() - 22, 130, 16, juce::Justification::centredRight, true);
 }
 
 void PumpItAudioProcessorEditor::resized()
 {
     auto area = getLocalBounds();
     
-    // Header space
-    area.removeFromTop (60); 
+    // Header space with < [ Shape ] > Preset Browser + Reset
+    auto headerArea = area.removeFromTop (56);
+    resetCurveBtn.setBounds (getWidth() - 68, 15, 48, 26);
+    auto presetArea = juce::Rectangle<int> (getWidth() - 280, 15, 206, 26);
+    prevShapeBtn.setBounds (presetArea.removeFromLeft (26));
+    presetArea.removeFromLeft (4);
+    nextShapeBtn.setBounds (presetArea.removeFromRight (26));
+    presetArea.removeFromRight (4);
+    shapeBox.setBounds (presetArea);
     
     // Footer space
-    area.removeFromBottom (30);
+    area.removeFromBottom (26);
 
-    // Position Visualizer in the top part of the remaining area
-    curveEditor.setBounds (area.removeFromTop (220).reduced (20, 0));
+    // Position Visualizer (leave 26px on right for GR meter)
+    auto vizArea = area.removeFromTop (222).reduced (20, 0);
+    vizArea.removeFromRight (22);
+    curveEditor.setBounds (vizArea);
     
-    // Bottom area for controls
-    auto controlsArea = area;
-    int sectionWidth = controlsArea.getWidth() / 3;
+    // Bottom 3 Module Cards
+    area.removeFromTop (12);
+    auto controlsArea = area.reduced (20, 0);
+    int gap = 10;
+    int cardW = (controlsArea.getWidth() - gap * 2) / 3;
 
     // Mix (Left)
-    auto mixArea = controlsArea.removeFromLeft(sectionWidth);
-    mixLabel.setBounds (mixArea.removeFromTop(40));
-    mixSlider.setBounds (mixArea.withSizeKeepingCentre(100, 100));
+    auto mixArea = controlsArea.removeFromLeft (cardW).reduced (8, 6);
+    mixLabel.setBounds (mixArea.removeFromTop (16));
+    mixArea.removeFromBottom (18); // Space for value pill
+    mixSlider.setBounds (mixArea.withSizeKeepingCentre (76, 76));
+
+    controlsArea.removeFromLeft (gap);
+
+    // Division 6-Pill Grid (Middle)
+    auto divArea = controlsArea.removeFromLeft (cardW).reduced (10, 6);
+    divisionLabel.setBounds (divArea.removeFromTop (16));
+    divArea.removeFromTop (10);
+    int pillW = (divArea.getWidth() - 8) / 3;
+    int pillH = 28;
+    for (int i = 0; i < 6; ++i)
+    {
+        int row = i / 3;
+        int col = i % 3;
+        divButtons[i].setBounds (divArea.getX() + col * (pillW + 4),
+                                 divArea.getY() + row * (pillH + 6),
+                                 pillW, pillH);
+    }
+
+    controlsArea.removeFromLeft (gap);
 
     // Shift (Right)
-    auto shiftArea = controlsArea.removeFromRight(sectionWidth);
-    shiftLabel.setBounds (shiftArea.removeFromTop(40));
-    shiftSlider.setBounds (shiftArea.withSizeKeepingCentre(100, 100));
-
-    // Selectors (Middle)
-    auto middleArea = controlsArea;
-    middleArea.reduce (0, 15); // Use full width, just padding on top/bottom
-
-    // Division Row
-    auto divRow = middleArea.removeFromTop(middleArea.getHeight() / 2);
-    auto divCenter = divRow.withSizeKeepingCentre(190, 30); // 60 (Label) + 10 (Space) + 120 (Box)
-    
-    divisionLabel.setBounds (divCenter.removeFromLeft(60));
-    divisionLabel.setJustificationType(juce::Justification::centredRight);
-    divCenter.removeFromLeft(10); // Spacing
-    divisionBox.setBounds (divCenter.removeFromLeft(120));
-
-    // Shape Row
-    auto shapeRow = middleArea;
-    auto shapeCenter = shapeRow.withSizeKeepingCentre(190, 30);
-    
-    shapeLabel.setBounds (shapeCenter.removeFromLeft(60));
-    shapeLabel.setJustificationType(juce::Justification::centredRight);
-    shapeCenter.removeFromLeft(10); // Spacing
-    shapeBox.setBounds (shapeCenter.removeFromLeft(120));
+    auto shiftArea = controlsArea.reduced (8, 6);
+    shiftLabel.setBounds (shiftArea.removeFromTop (16));
+    shiftArea.removeFromBottom (18); // Space for value pill
+    shiftSlider.setBounds (shiftArea.withSizeKeepingCentre (76, 76));
 }

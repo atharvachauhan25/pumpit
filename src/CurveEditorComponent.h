@@ -35,6 +35,7 @@ public:
 
     // Callback when the user changes the curve, so we can update the DSP
     std::function<void()> onCurveChanged;
+    std::function<void()> onSwitchToCustom;
 
 private:
     float currentPlayheadPhase { 0.0f };

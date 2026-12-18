@@ -31,6 +31,7 @@ public:
     std::vector<CurveNode> customCurvePoints { {0.0f, 0.0f, 0.0f}, {0.2f, 0.5f, 0.0f}, {1.0f, 1.0f, 0.0f} };
     std::mutex customCurveMutex;
     std::atomic<bool> curveStateJustLoaded { false };
+    std::atomic<float> currentGainReduction { 1.0f };
     float getCustomCurveValue(float phase);
 
     const juce::String getName() const override;
@@ -51,6 +52,7 @@ public:
 
     // Getters for UI
     float getCurrentPhase() const { return currentPhase; }
+    float getCurrentGainReduction() const { return currentGainReduction.load(); }
     bool getIsPlaying() const { return isPlaying; }
 
     static constexpr int scopeSize = 1000;

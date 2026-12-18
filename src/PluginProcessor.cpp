@@ -278,6 +278,8 @@ void PumpItAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce:
 
         // Calculate dry/wet mix
         float finalMultiplier = (1.0f - currentMix) + (currentMix * envelopeFilterState);
+        if (s == numSamples - 1)
+            currentGainReduction.store (finalMultiplier);
 
         // Get mono input for oscilloscope
         float monoIn = 0.0f;
